@@ -64,7 +64,9 @@ Run them in order. Each check is one command or one question you can answer.
 
 One method run is n=1: recurrence has to come from history, from sibling modules, or from your human partner naming the class.
 
-The Not already obvious gate is settled at Baseline, not guessed at Gate. Read [verifying-a-skill.md](verifying-a-skill.md) when you need the baseline, replay, variation, gap, and trigger checks.
+**These gates govern Harvest.** For an explicit Author request — especially a reference skill, a requested distribution format, or a tool the user asked for — do not invent recurrence evidence. Answer the intent questions, check overlap, and use the type-specific proof in [verifying-a-skill.md](verifying-a-skill.md). The "not already obvious" gate still matters: narrow the skill to the facts or judgment the agent lacks.
+
+The Not already obvious gate is settled at Baseline, not guessed at Gate. Read [verifying-a-skill.md](verifying-a-skill.md) for baseline prompts, type-specific proof, and the replay, variation, gap, retrieval, and trigger checks.
 
 A failed gate is a destination, not a rejection.
 

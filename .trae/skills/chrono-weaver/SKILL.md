@@ -1,344 +1,353 @@
 ---
 name: chrono-weaver
-description: Use when a method, fix, or workflow has already worked and must be captured for reuse - distilling a debugging run, a repeated procedure, or an ad-hoc script into a skill or CLI tool
+description: Use when creating or improving a skill, or capturing a workflow, fix, or repeated procedure for reuse - including extracting repeated operations into a CLI tool
 ---
 
 # Chrono-Weaver
 
 ## Overview
 
-Take a method you have already used — a debugging run, a repeated procedure, an ad-hoc script — and distill it into a skill a future session can find and apply. When the method is a fixed workflow, distill it into a CLI program instead.
+Turn proven methods into skills a future session can find and run. Three entries: **Harvest** a method that already worked, **Author** a new skill from an explicit request or a body of reference material, **Improve** an existing skill that failed or stopped triggering. When repeated deterministic operations are part of the method, shape them as a CLI tool bundled with the skill.
 
-**Core principle:** Distill only what already worked, only what will recur, and only what a fresh agent gets wrong without the skill.
+**Core principle:** A skill is a trigger plus a verified method — not a record of what happened, and not documentation that restates what a fresh agent already knows.
 
-**Violating the letter of this process is violating the spirit of it.**
+**A draft is not a skill until a fresh session can find it and apply it.**
 
-**Announce at start:** "I'm using the chrono-weaver skill to distill this method."
+**Announce at start:** "I'm using chrono-weaver to harvest / author / improve this skill."
 
 ## The Iron Law
 
 ```
-NO SKILL WITHOUT A METHOD THAT ALREADY WORKED AND A BASELINE THAT FAILED WITHOUT IT
+NO SKILL WITHOUT A CHECK THAT A FRESH SESSION CAN FIND AND APPLY IT
 ```
 
-Wrote the draft before the baseline? Delete it. Start over.
+Wrote the draft before checking the gap? Keep it outside the live skill directory until the check exists.
 
 **No exceptions:**
-- Don't keep the draft as reference
-- Don't distill from a plan that has never run
-- Not for "simple additions"
-- Not for "just adding a section"
-- Don't "adapt" the draft while the baseline runs
-- Delete means delete
+- Don't install because "it is obviously clear"
+- Don't skip the Harvest baseline because you watched the run work
+- Don't skip retrieval testing for a reference skill — "it is just docs" is the same excuse
+- Don't ship an improvement without replaying the failure it fixes
+- "Just a small addition" and "only a description tweak" are edits; verify the changed behavior
+- A half-written file under `.trae/skills/` is already a live skill — draft outside it
 
 ## When to Use
 
 ```dot
 digraph when_to_use {
-    "Did the method already work?" [shape=diamond];
-    "Will the trigger recur?" [shape=diamond];
-    "Does a fresh agent get it wrong\nwithout the skill?" [shape=diamond];
-    "Distill it (The Process)" [shape=box];
-    "Route it elsewhere (Step 2)" [shape=box];
+    "Skill work requested" [shape=ellipse];
+    "Does an installed skill already own this trigger?" [shape=diamond];
+    "Did the method already run successfully?" [shape=diamond];
+    "Improve: reproduce and patch the existing skill" [shape=box];
+    "Harvest: mine the run and baseline a fresh agent" [shape=box];
+    "Author: capture intent, choose type, outline" [shape=box];
 
-    "Did the method already work?" -> "Will the trigger recur?" [label="yes"];
-    "Did the method already work?" -> "Route it elsewhere (Step 2)" [label="no - it never ran"];
-    "Will the trigger recur?" -> "Does a fresh agent get it wrong\nwithout the skill?" [label="yes"];
-    "Will the trigger recur?" -> "Route it elsewhere (Step 2)" [label="no - one-off"];
-    "Does a fresh agent get it wrong\nwithout the skill?" -> "Distill it (The Process)" [label="yes"];
-    "Does a fresh agent get it wrong\nwithout the skill?" -> "Route it elsewhere (Step 2)" [label="no - it is obvious"];
+    "Skill work requested" -> "Does an installed skill already own this trigger?";
+    "Does an installed skill already own this trigger?" -> "Improve: reproduce and patch the existing skill" [label="yes - same trigger"];
+    "Does an installed skill already own this trigger?" -> "Did the method already run successfully?" [label="no"];
+    "Did the method already run successfully?" -> "Harvest: mine the run and baseline a fresh agent" [label="yes"];
+    "Did the method already run successfully?" -> "Author: capture intent, choose type, outline" [label="no - new or reference"];
 }
 ```
 
 **Use when:**
-- Your human partner says "remember this" or "don't make me explain this again"
-- You ran the same sequence a third time
-- You wrote a throwaway script that worked
-- A fix needed a non-obvious order of steps
-- You corrected the same mistake twice
+- Your human partner asks to create, add, or improve a skill, or says "turn this into a skill" / "remember this for next time"
+- A debugging run, fix, procedure, or throwaway script already worked and should survive the session
+- You ran the same sequence a third time, or corrected the same mistake twice
+- A fixed or deterministic process contains repeated operations that belong in a CLI program
+- A skill never loads, loads on the wrong tasks, gives incomplete steps, or has gone stale
 
-**Don't use when:**
-- The method has never been run
-- It is a project convention — `AGENTS.md` owns it
-- A regex, linter, hook, or CI job can enforce it
-- An installed skill already covers it
+**Do not use this skill to:**
+- Run an existing skill — invoke that skill instead of rewriting it
+- Move a project-specific convention into a global skill — `AGENTS.md` owns it
+- Encode a mechanically enforceable rule as prose — a hook, linter, test, or CI job owns it
+- Preserve a one-off story that will never recur — a test, comment, or commit is enough
 
 ## The Process
 
-```dot
-digraph process {
-    rankdir=TB;
-    "Method already worked" [shape=ellipse];
-    "1. Mine the traces" [shape=box];
-    "2. Gate it" [shape=box];
-    "3. Baseline a fresh agent" [shape=box];
-    "Did the baseline fail?" [shape=diamond];
-    "STOP: ship no skill" [shape=octagon, style=filled, fillcolor=red, fontcolor=white];
-    "4. Extract" [shape=box];
-    "5. Shape" [shape=box];
-    "6. Write SKILL.md" [shape=box];
-    "7. Prove" [shape=box];
-    "Do replay, variation, gap\nand trigger pass?" [shape=diamond];
-    "8. Install" [shape=box];
-    "Skill installed" [shape=doublecircle];
+| Path | Entry | Evidence required before Write |
+|---|---|---|
+| **Harvest** | The method already ran | Traces, routing decision, fresh-agent baseline failure |
+| **Author** | Explicit request, or new reference material | Intent answers, overlap check, skill type, outline; baseline gap for techniques when feasible |
+| **Improve** | Existing skill misfires or misses a case | Snapshot, reproduced failure on the old version, one-line diagnosis |
 
-    "Method already worked" -> "1. Mine the traces";
-    "1. Mine the traces" -> "2. Gate it";
-    "2. Gate it" -> "3. Baseline a fresh agent";
-    "3. Baseline a fresh agent" -> "Did the baseline fail?";
-    "Did the baseline fail?" -> "4. Extract" [label="yes"];
-    "Did the baseline fail?" -> "STOP: ship no skill" [label="no - it already succeeds"];
-    "4. Extract" -> "5. Shape";
-    "5. Shape" -> "6. Write SKILL.md";
-    "6. Write SKILL.md" -> "7. Prove";
-    "7. Prove" -> "Do replay, variation, gap\nand trigger pass?";
-    "Do replay, variation, gap\nand trigger pass?" -> "4. Extract" [label="no - close the gap"];
-    "Do replay, variation, gap\nand trigger pass?" -> "6. Write SKILL.md" [label="no - wording wrong"];
-    "Do replay, variation, gap\nand trigger pass?" -> "8. Install" [label="yes"];
-    "8. Install" -> "Skill installed";
-}
-```
+All three converge: **Establish the gap → Extract or outline → Shape → Write → Prove → Install.**
 
-### Step 1: Mine
+### Step 1: Orient
 
-Reconstruct the method from its traces: the conversation, git history, logs, scripts, tests, docs. Mine only the run that succeeded — a method distilled from a failed run teaches the failure.
+Choose the path and do its first action.
 
-```bash
-# Does the trigger exist beyond this run?
-git log --grep="<symptom>" --oneline | wc -l
-# What actually changed, in order
-git log -p -S"<token>" --oneline
-# The proof the method produced
-<command that failed before and passes now>
-```
+- **Harvest:** reconstruct the run from traces. Read [mining-a-method.md](mining-a-method.md). Check whether an installed skill already covers the trigger — if so, switch to Improve.
+- **Author:** answer four intent questions: what should the skill enable; when should it trigger; what output shape or lookup result is expected; what proves it worked. Search installed skills for overlap, then choose the type: technique, pattern, reference, or discipline.
+- **Improve:** read the existing `SKILL.md` and the reference named by the failure. Copy it to a snapshot outside the workspace, reproduce the exact failure with the old version, and classify it:
 
-Read [mining-a-method.md](mining-a-method.md) for the per-source mining protocol.
+| Symptom | Diagnosis | Edit surface |
+|---|---|---|
+| Never loads, or loads on the wrong request | Trigger/description | `description` keywords and negative triggers |
+| Loads but the agent takes a wrong shortcut | Missing rule or gotcha | Procedure, Iron Law, rationalizations |
+| Agent cannot find the needed fact | Organization or missing reference | Move content earlier; split or add a lookup file |
+| Commands or paths no longer work | Stale content | Replace with verified current steps |
+| Works here but misfires next door | Missing boundary | "When NOT to use" and gap examples |
+| Two skills fight over one trigger | Overlap | Merge, narrow, or reference by name |
 
-**Artifact:** ordered steps, the corrections made along the way, the trigger sentence, the proof command.
+**Artifact:** one sentence: "Path H/A/I; the gap is ___."
 
-**Done when:** you can replay the method from your notes alone, without the original run.
+**Done when:** you can name the evidence that this skill or edit is needed.
 
-### Step 2: Gate
+### Step 2: Establish the Gap
 
-Run the gates in order — recurrence, non-obvious, portable, needs judgment, not already covered, provable, one coherent unit. The first failure routes the method elsewhere. Most candidates fail here, and that is the point: a small library that fires beats a large one that never does.
+**Harvest:** run the gates in [mining-a-method.md](mining-a-method.md) — recurrence, portability, judgment, overlap, verifiability, size. A failed gate is a destination:
 
-| Destination | When it wins |
+| The method is… | Route it to |
 |---|---|
-| A test or a comment | One-off; the trigger will not recur |
-| `AGENTS.md` | Project convention; useless in another repo |
-| A hook, linter, or CI job | Mechanically enforceable; no judgment |
-| A gotcha in an existing skill | A few lines, or an installed skill already covers it |
-| A CLI program | Repeated, deterministic, parameterizable |
-| A skill | Needs judgment, recurs, non-obvious |
+| One-off; no recurrence | A test or comment |
+| A project convention | `AGENTS.md` |
+| Mechanically enforceable | Hook, linter, or CI |
+| A few lines, or already covered | A gotcha in the existing skill |
+| Repeated, deterministic, parameterizable | A CLI tool plus its contract |
+| Needs judgment, recurs, non-obvious | A skill |
 
-The gate checks in full are in [mining-a-method.md](mining-a-method.md).
+Then dispatch a fresh coding agent with the trigger and no method notes. If it already reaches the end state, do not write a procedure that restates its default behavior — keep only the non-obvious gotcha, or stop. Record the failure and its exact words.
 
-**Artifact:** one destination, with the reason.
+**Author:** an explicit request does not require recurrence evidence, but it still requires the overlap check and a real outline. For a technique, run the same baseline when feasible; if the agent already succeeds, narrow the skill to the missing judgment call rather than writing a tutorial. For a reference skill, collect the actual questions future sessions will ask and the authoritative answers.
 
-**Done when:** exactly one row wins, and you can say in a sentence why the other five lose.
+**Improve:** keep the old version as the baseline. The edit must target the reproduced failure; do not rewrite working sections just because the style could be nicer.
 
-### Step 3: Baseline
+**Artifact:** the gap statement plus baseline evidence (Harvest/Improve), or the intent and question list (Author).
 
-This is the RED of skill TDD. Dispatch a fresh agent with the trigger and the raw situation — no skill, no method notes, no hints from you — and record what it does.
+**Done when:** you can point to a specific failure, missing fact, or user requirement that the draft addresses.
 
-**Why this matters:** you are not a fresh agent. Your context already holds the method, so your success proves nothing.
+### Step 3: Extract or Outline
 
-If the fresh agent already succeeds, stop. The method is obvious, and Step 2 routes it elsewhere.
-
-**Artifact:** the baseline transcript, with the failure and its exact words copied verbatim.
-
-**Done when:** a fresh agent failed on the trigger without the skill, and you have its words.
-
-### Step 4: Extract
-
-Turn the run into a method. Apply the extraction moves:
+**Harvest:** apply the extraction moves:
 
 - Strip the story — dates, filenames, ticket numbers, "we found"
-- Name the insight — verb-first, by what you do
+- Name the insight — verb-first, by what the agent does
 - Cut to the recurring sub-routine, not the whole task
 - Parameterize every concrete value
 - Turn the first symptom into the trigger
-- State the boundary — when not to use it
-- Order the steps so they can be checked off
-- Capture the gotchas from the corrections in the run
-- Carry the proof command
-- Prune anything the agent would get right anyway
+- State the boundary — when NOT to use it
+- Order the steps so each has an observable result
+- Capture corrections as gotchas and rationalizations
+- Carry the proof command or assertion
+- Prune anything a fresh agent would get right anyway
 
-**Artifact:** an outline — trigger, ordered steps, gotchas, proof.
+**Author:** choose the shape that matches the type:
 
-**Done when:** nothing in the outline names this run's dates, paths, or values.
+| Type | Minimum content |
+|---|---|
+| Technique | Preconditions, ordered steps, one complete example, gotchas, proof |
+| Pattern | Recognition signals, when NOT to apply, trade-offs, counter-examples |
+| Reference | Lookup order, tables or command maps, edge cases, authoritative sources |
+| Discipline | Iron Law, forbidden workarounds, rationalization table, red flags |
 
-### Step 5: Shape
+For reference material, put the lookup table before prose. If the request names two types, choose the primary type from the main job and borrow only one element of the other — for example, a technique with a command lookup table. Prefer primary documentation and record versions only where they affect behavior; do not copy time-sensitive claims that will rot.
 
-Three forms. Pick one:
+**Improve:** write the smallest delta that closes the diagnosed gap. Add the failing case as a gotcha, a step, a boundary, or a description symptom — not a new essay.
+
+**Artifact:** an outline or diff where every item maps to the gap.
+
+**Done when:** no section exists merely because it was in the source material.
+
+### Step 4: Shape
 
 | Form | Use when |
 |---|---|
-| Numbered steps in prose | The method needs judgment mid-run |
-| CLI tool plus a contract | Repeated three times or in two sessions, deterministic, parameterizable |
-| A gotcha in an existing skill | The method is a few lines, or a skill already owns the trigger |
+| Numbered procedure | The method needs judgment mid-run |
+| CLI tool plus a contract | Repeated, deterministic, parameterizable operations |
+| Reference/lookup file | Facts, API tables, command maps, or long syntax |
+| Gotcha or minimal edit | A few lines, or an existing skill already owns the trigger |
 
-The CLI test, in one line: repeated three times or in two sessions, deterministic, parameterizable. Read [distilling-to-cli.md](distilling-to-cli.md) before you write the tool.
+The CLI test: repeated at least three times or in two sessions, same inputs to same outputs, and the agent keeps re-deriving the steps. Read [distilling-to-cli.md](distilling-to-cli.md) before writing the tool. It must ship with an invocation, expected output shape, exit-code meanings, failure path, and a runnable check.
 
-**Artifact:** the chosen form, and the one-line reason.
+**Artifact:** chosen form and a one-line reason.
 
-**Done when:** one form is chosen, and the other two are ruled out.
+**Done when:** the other forms are ruled out explicitly.
 
-### Step 6: Write
+### Step 5: Write
 
-Author `SKILL.md` outside the skill directory. Frontmatter carries exactly two fields: `name` (lowercase, hyphens, equal to the directory name) and `description` (one line, starts with "Use when", triggering conditions only).
+Draft **outside** `.trae/skills/` — for example `/tmp/chrono-weaver-drafts/<name>/`. For an improvement, copy the existing skill tree into that draft directory so supporting files and `scripts/` survive installation. `<chrono-weaver-dir>` below is the directory containing this `SKILL.md` (in a workspace install: `.trae/skills/chrono-weaver`).
+
+Scaffold a new skill with this skill's `scripts/skill_tool.py`:
+
+```bash
+python3 <chrono-weaver-dir>/scripts/skill_tool.py init <name> \
+  --root /tmp/chrono-weaver-drafts --kind technique   # or discipline
+```
+
+That creates `/tmp/chrono-weaver-drafts/<name>/SKILL.md`, outside the live directory. For a reference or pattern skill, follow the skeleton in [skill-format.md](skill-format.md).
+
+Frontmatter rules:
+
+- Exactly `name` and `description` for ordinary skills; `name` is lowercase-hyphen and equals the directory name
+- `description` is **one line**, starts with `Use when`, names triggers only, stays under ~200 chars for display
+- Never use a folded `>` description block
 
 ```yaml
-# ❌ BAD: summarizes the workflow - a future session follows this instead of the body
+# ❌ BAD: summarizes the workflow - the agent follows this instead of reading the body
 description: Use when tests are flaky - poll for the condition, then re-run the suite
 
 # ✅ GOOD: triggering conditions only
 description: Use when tests pass and fail inconsistently, hang, or depend on timing
 ```
 
-Sections, in order: Overview → When to Use → the procedure → Quick Reference → Common Mistakes → Red Flags → Integration → The Bottom Line.
+Budget and structure:
 
-Budget:
-- Body under 500 lines
-- Reference over 100 lines gets its own file with a table of contents
-- One excellent example, not five languages
+- `SKILL.md` under 500 lines; move reference material over ~100 lines into a linked file with a contents list
+- Link every supporting file one level deep with a "read this when" cue; never `@`-link
+- One excellent runnable example, not five languages
+- No README, CHANGELOG, creation log, or test transcript inside the skill
+- See [skill-format.md](skill-format.md) for the full field table, layouts, and type-specific skeletons
 
-**Artifact:** a draft `SKILL.md` plus its supporting files, outside `.trae/skills/`.
-
-**Done when:** two frontmatter fields, a one-line description, body under 500 lines.
-
-### Step 7: Prove
-
-Six checks. Read [verifying-a-skill.md](verifying-a-skill.md) for how to run each one and when to stop.
-
-- **Baseline** — the recorded failure is the test; the skill must address it
-- **Replay** — same trigger, fresh agent, skill loaded: it reaches the original end state and the proof command passes
-- **Variation** — a different module, file, or set of values: the method transfers
-- **Gap** — a case the skill does not cover: the agent says so instead of inventing steps
-- **Trigger** — queries that should load the skill do; near-misses do not
-- **Cost** — tokens and duration with and without the skill: you can state the delta
-
-**Artifact:** a pass or fail line per check, with the evidence.
-
-**Done when:** replay, variation, gap and trigger pass, and the cost delta is on record. Any failure sends you back to Step 4 or Step 6.
-
-### Step 8: Install
+Run the structural check before proving behavior:
 
 ```bash
-mkdir -p .trae/skills/<name>
-cp <draft-dir>/SKILL.md <draft-dir>/*.md .trae/skills/<name>/
-
-head -1 .trae/skills/<name>/SKILL.md                                # ---
-head -4 .trae/skills/<name>/SKILL.md | grep -cE '^(name|description):' # 2
-wc -l .trae/skills/<name>/SKILL.md                                  # under 500
-grep -oE '\]\([^)]+\.md\)' .trae/skills/<name>/SKILL.md            # every target exists beside SKILL.md
+python3 <chrono-weaver-dir>/scripts/skill_tool.py check <draft-dir>
 ```
 
-Drafts stay out of the skill directory — a half-written `SKILL.md` under `.trae/skills/` is a live skill. No README, CHANGELOG, or install guide goes inside a skill; git history is the changelog. Delete the draft directory once the copy validates.
+**Done when:** `check` exits 0 and every placeholder is replaced.
 
-**Artifact:** `.trae/skills/<name>/` holding `SKILL.md` and its supporting files.
+### Step 6: Prove
 
-**Done when:** every validation command prints the expected value, and the workspace holds no draft.
+Choose the proof that matches the skill. Read [verifying-a-skill.md](verifying-a-skill.md) for prompts, pressure scenarios, trigger-rate protocol, and the verification record.
+
+| If the skill is… | Minimum proof |
+|---|---|
+| Harvested technique | Recorded baseline failure addressed; replay; one variation; one gap probe; trigger check |
+| Authored technique or pattern | Replay/application or recognition test; one variation or counter-example; trigger check |
+| Reference | At least five real questions: the agent finds the right section and applies the answer; plus one near-miss |
+| Discipline | Combined-pressure scenario and the rationalization loop |
+| An improvement | The old failure now passes; one previous case still passes; trigger check if the description changed |
+| Shipping a CLI | Happy path, failure path, usage error, and a repeat run that is safe |
+
+A report of "I followed the skill" is not proof. Use the method's own command, assertion, or observable end state.
+
+**Artifact:** pass/fail/N-A per applicable check, with evidence. N/A requires a reason.
+
+**Done when:** every applicable check passes and no new rationalization appeared. Mark a check N/A only with a concrete reason; if the harness cannot spawn fresh sessions or measure retrieval, say so and get your human partner's explicit approval to install without that evidence. A failure sends you back to Extract or Write.
+
+### Step 7: Install
+
+```bash
+python3 <chrono-weaver-dir>/scripts/skill_tool.py check <draft-dir>
+python3 <chrono-weaver-dir>/scripts/skill_tool.py install <draft-dir> --root .trae/skills
+```
+
+The installer validates first, derives the destination from `name`, and copies the **whole tree** — including `scripts/`. It reports installed files that are absent from the draft instead of deleting them silently; resolve those orphans deliberately.
+
+If the project is a Git repository, review `git status --short` so you know exactly what changed. Commit or push only when your human partner asks. Keep drafts and old-version snapshots outside the workspace; delete them when the work is verified.
+
+**Artifact:** `.trae/skills/<name>/` with `SKILL.md`, linked references, and any scripts.
+
+**Done when:** the installed copy passes `check`, the file list is reported, and no half-written draft remains in the live directory.
 
 ## Quick Reference
 
-| Step | Artifact | Done when |
+| Situation | First move | Before install |
 |---|---|---|
-| 1. Mine | Steps, corrections, trigger, proof command | You can replay the method from your notes alone |
-| 2. Gate | One destination, with the reason | Exactly one routing row wins |
-| 3. Baseline | Verbatim failure from a fresh agent | It failed on the trigger without the skill |
-| 4. Extract | Trigger, ordered steps, gotchas, proof | No date, path, or value from the run survives |
-| 5. Shape | The chosen form | Prose, CLI plus contract, or a gotcha |
-| 6. Write | Draft `SKILL.md` | Two frontmatter fields, body under 500 lines |
-| 7. Prove | Pass or fail per check | Replay, variation, gap and trigger pass; cost recorded |
-| 8. Install | `.trae/skills/<name>/` | Validation passes, no draft left |
+| Method just worked | Mine traces; find recurrence | Baseline failure + replay + variation + trigger |
+| User asks for a new skill | Answer intent questions; check overlap; choose type | Structural check + type-specific proof |
+| Existing skill misses a case | Snapshot and reproduce on the old version | Old failure fixed + one regression case passes |
+| Skill never loads / overfires | Test queries, not the body | Description trigger/negative-trigger check |
+| Repeated deterministic operation | Apply the CLI test | Tool contract + happy/failure/idempotency runs |
+| API or command reference | Collect real lookup questions | Retrieval + application test |
 
 ## Common Mistakes
 
+**A skill with no gap**
+- **Problem:** It restates default behavior and costs context on every load.
+- **Fix:** Baseline or retrieval-test first; keep only the non-obvious delta. An explicit user request still gets the smallest useful skill.
+
 **Narrative survives**
 - **Problem:** The skill reads like a session report — one date, one file, one ticket.
-- **Fix:** Keep the principle and the parameterized steps. Delete the story.
+- **Fix:** Keep the principle and parameterized steps. Delete the story.
 
 **Description summarizes the workflow**
-- **Problem:** A future session follows the description and skips the body.
+- **Problem:** A future session follows the one-line summary and skips the body.
 - **Fix:** Triggering conditions only. Never the procedure.
 
 **A one-off gets distilled**
 - **Problem:** The skill never fires again; the library grows by one dead directory.
-- **Fix:** Find a second occurrence or a named class of task, or route it to a test or a comment.
-
-**The obvious gets distilled**
-- **Problem:** A fresh agent does the same thing without the skill; the skill only costs tokens.
-- **Fix:** Run the baseline first. If it succeeds, stop.
+- **Fix:** Find a second occurrence or a named class of task, or route it to a test or comment.
 
 **The whole task instead of the sub-routine**
 - **Problem:** The skill matches this exact task and nothing else.
-- **Fix:** Extract the sub-routine that reappears — at least two steps, no overlap with the rest.
+- **Fix:** Extract the recurring sub-routine — at least two steps, no overlap with another.
 
 **Concrete values left in**
 - **Problem:** A future session copies this run's paths, names, and numbers into a new context.
-- **Fix:** Replace every concrete value with a named parameter. Keep one worked example.
+- **Fix:** Replace every project-specific value with a named parameter; keep one worked example.
 
-**No gotchas**
-- **Problem:** The next run takes the same shortcut that burned the original one.
-- **Fix:** Turn every correction from the run into a gotcha or a red flag.
+**Reference forced into the process skeleton**
+- **Problem:** Facts are buried in narrative steps and retrieval fails.
+- **Fix:** Put lookup tables, command maps, and edge cases first; test with real questions.
+
+**Improvement becomes a rewrite**
+- **Problem:** The fix lands, but sections that worked are restructured and new regressions appear.
+- **Fix:** Minimal delta against the reproduced diagnosis; regression-check a previous case.
 
 **No proof step**
 - **Problem:** A future session follows the skill and nobody knows whether it worked.
-- **Fix:** Carry the failing-then-passing command into the skill.
+- **Fix:** Carry the failing-then-passing command or an observable end state into the skill.
 
-**Restating what the agent already knows**
-- **Problem:** Tokens spent, behavior unchanged.
-- **Fix:** Cut every line a fresh agent would get right without it.
+**Install copies only Markdown**
+- **Problem:** `cp *.md` leaves `scripts/` behind; the documented command does not exist.
+- **Fix:** Use `skill_tool.py install`, which copies the entire skill tree.
 
 **Flag dumps in SKILL.md**
-- **Problem:** The body bloats and drifts from the tool it documents.
-- **Fix:** Keep the contract in the skill — invocation, output shape, exit codes. Point to `--help` for the rest.
+- **Problem:** The body bloats and drifts from the tool.
+- **Fix:** Keep invocation, output shape, exit codes, and failure path in the skill; point to `--help` for the rest.
+
+**Stale or time-sensitive facts**
+- **Problem:** Commands and paths that no longer exist are served with confidence.
+- **Fix:** Verify against current sources, version only what changes behavior, and update the skill in the same operation as the code it describes.
 
 ## Common Rationalizations
 
 | Excuse | Reality |
 |--------|---------|
 | "I watched it work — that is the baseline" | You are not a fresh agent. Your context holds the method, so your success proves nothing. |
-| "I'll write the skill first and test it after" | Tests written after pass immediately. Passing immediately proves nothing. |
-| "It is obviously useful, no need to check recurrence" | One run is n=1. Find the second occurrence or the named class, or route it elsewhere. |
+| "The user asked for a skill, so testing is optional" | The request proves intent, not usefulness. Prove the draft can be found and applied. |
+| "It is obviously useful, no need to check recurrence" | One run is n=1. Find the second occurrence or the named class, or keep it as a gotcha. |
+| "Reference skills are just docs" | Retrieval is their job. Ask real questions and watch a fresh agent find and apply the answer. |
+| "I'll write the skill first and test it after" | Tests written after the draft pass immediately. Establish the gap first. |
+| "It is only a small edit" | Small edits change trigger and behavior. Replay the failing case and one regression case. |
 | "The description should summarize the steps so it is found faster" | A workflow summary is the shortcut a future session takes. The body gets skipped. |
-| "I'll keep the draft as reference" | You will adapt it. That is testing after. Delete means delete. |
-| "It is only a few lines, a whole skill is overkill" | Then it is a gotcha in an existing skill. Route it. |
-| "A smart agent will figure out the order" | It did not — that is why you are here. Write the order. |
-| "I'll add the proof step later" | A skill without a proof step is a story. Nobody can tell whether a future run worked. |
+| "I'll keep the draft as reference" | You will adapt it to fit the draft. Keep it outside the live directory until proven. |
 | "Every flag belongs in SKILL.md" | Flag dumps drift from the tool. Keep the contract, point to `--help`. |
-| "Testing takes longer than writing" | You are shipping instructions no agent has ever followed. |
+| "Testing takes longer than writing" | You are shipping instructions no fresh session has ever followed. |
 
-## Red Flags - STOP and Run the Baseline
+## Red Flags - STOP and Establish the Evidence
 
 - **"I already know this works — I just watched it work"**
 - "The method is clear to me, so it will be clear to a future session"
 - "I'll write the skill now and test it after"
 - "This is too useful to lose — ship it, refine later"
+- "It is just a description change; no need to test triggering"
 - "Dispatching a fresh agent is expensive"
 - "The description can explain the steps"
 - "I'll leave the draft in the skill directory for now"
 - "One more example in a second language won't hurt"
-- "The baseline failure was the agent's fault, not a gap in the method"
+- "The old skill works most of the time; I will rewrite it from scratch"
 
-**All of these mean: STOP. Delete the draft and run the baseline.**
+**All of these mean: STOP. Establish the missing evidence before installing.**
 
 ## Integration
 
 **Supporting files in this directory:**
-- [mining-a-method.md](mining-a-method.md) - Read this at Steps 1 and 2: the per-source mining protocol, the worth-distilling gates, the extraction moves in full
-- [distilling-to-cli.md](distilling-to-cli.md) - Read this when Step 5 picks the CLI form: the decision signals, the interface contract, how a skill packages the tool
-- [verifying-a-skill.md](verifying-a-skill.md) - Read this at Step 7: the six rungs in detail, and when to stop
+- [skill-format.md](skill-format.md) - Read this at Write: frontmatter, description rules, layouts, skill types, progressive disclosure, and the validator
+- [mining-a-method.md](mining-a-method.md) - Read this at Harvest Steps 1–3: trace sources, the full gate table, and extraction moves
+- [distilling-to-cli.md](distilling-to-cli.md) - Read this at Shape when the method may become a CLI: extraction signals, agent-facing contract, implementation, packaging
+- [verifying-a-skill.md](verifying-a-skill.md) - Read this at Prove: baseline prompts, replay/variation/gap, retrieval tests, pressure scenarios, improvement regression
 
-**Related, not required:** `superpowers:writing-skills`, if installed, covers skill TDD in depth.
+**Tool:** `scripts/skill_tool.py` scaffolds, validates, and installs the whole tree. Run `python3 <chrono-weaver-dir>/scripts/skill_tool.py --help` for usage.
+
+**Baseline format skill:** the host's built-in `skill-creator` defines the minimal `.trae/skills/<name>/SKILL.md` contract. If the host mandates invoking it, do so; this skill adds gap-finding, extraction, CLI shaping, and verification. `superpowers:writing-skills`, if installed, covers skill TDD and pressure testing in greater depth — related, not required.
 
 ## The Bottom Line
 
-**Distill only what already worked, recurs, and fails without the skill.**
+**Find the gap. Encode the minimum. Prove a fresh session can find and use it. Install the whole tree.**
 
-Mine the traces. Gate the result. Watch a fresh agent fail. Write the minimum that fixes that failure.
+Harvest needs a baseline failure; Author needs intent and type-specific proof; Improve needs the old failure fixed and a regression checked.
 
-Prove it on a replay, one variation, one gap, and the trigger.
-
-No baseline, no skill. This is non-negotiable.
+No evidence, no install. This is non-negotiable.

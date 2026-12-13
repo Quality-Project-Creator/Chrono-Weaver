@@ -192,7 +192,7 @@ Observed behaviour:
 
 At Write, the skill body carries that contract and nothing more.
 
-The tool lives at `scripts/<verb>-<object>.<ext>`, one level deep, referenced by a path relative to the skill root. Never nest deeper.
+The tool lives at `scripts/<verb>-<object>.<ext>`, one level deep, referenced by a path relative to the skill root. Never nest deeper. Install with `python3 <chrono-weaver-dir>/scripts/skill_tool.py install <draft-dir>` — it copies `scripts/` as part of the whole tree; a Markdown-only `cp` does not.
 
 Make the intent explicit. "Run `scripts/check-links.py` to list broken links" means execute. "See `scripts/check-links.py` for the resolution algorithm" means read. A future session must not have to guess.
 
