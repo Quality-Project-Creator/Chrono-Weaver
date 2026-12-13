@@ -4,6 +4,8 @@ A method you have already run is a candidate for a program; this reference decid
 
 **Load this reference when:** the method is a fixed or repeated workflow, or a repeated operation inside a larger one, and you are deciding whether to extract it into a CLI program — and how to write it.
 
+`<chrono-weaver-dir>` means the directory containing Chrono-Weaver's own `SKILL.md` and `scripts/`.
+
 ## Contents
 
 - [When to Extract](#when-to-extract)
@@ -30,7 +32,7 @@ At Shape, pick the form; this file covers the CLI one. Decide it with these sign
 **Keep it inline as prose when:**
 
 - A step needs judgment mid-run — its output decides the next step.
-- The steps encode one project's convention → put them in the project's AGENTS.md.
+- The steps encode one project's convention → put them in the project instruction file (`AGENTS.md`, `CLAUDE.md`, or the host equivalent).
 - There are fewer than about three steps, or it is one pipeline you can already compose from installed tools.
 - It is a one-off.
 - It changes shape every time — you would be maintaining a CLI with no stable interface.
@@ -44,7 +46,7 @@ digraph extract_to_cli {
     "Is it project-agnostic?" [shape=diamond];
     "Extract: write the CLI,\nkeep one paragraph in the skill" [shape=box];
     "Keep inline as numbered steps" [shape=box];
-    "Keep it in the project\n(AGENTS.md or a project script)" [shape=box];
+    "Keep it in the project\n(instructions or a project script)" [shape=box];
 
     "Workflow just worked" -> "Will it run again ≥3 times\nor in ≥2 sessions?";
     "Will it run again ≥3 times\nor in ≥2 sessions?" -> "Are inputs and outputs files or strings,\nwith no judgment mid-run?" [label="yes"];
@@ -52,7 +54,7 @@ digraph extract_to_cli {
     "Are inputs and outputs files or strings,\nwith no judgment mid-run?" -> "Is it project-agnostic?" [label="yes"];
     "Are inputs and outputs files or strings,\nwith no judgment mid-run?" -> "Keep inline as numbered steps" [label="no - needs judgment"];
     "Is it project-agnostic?" -> "Extract: write the CLI,\nkeep one paragraph in the skill" [label="yes"];
-    "Is it project-agnostic?" -> "Keep it in the project\n(AGENTS.md or a project script)" [label="no"];
+    "Is it project-agnostic?" -> "Keep it in the project\n(instructions or a project script)" [label="no"];
 }
 ```
 
@@ -192,7 +194,7 @@ Observed behaviour:
 
 At Write, the skill body carries that contract and nothing more.
 
-The tool lives at `scripts/<verb>-<object>.<ext>`, one level deep, referenced by a path relative to the skill root. Never nest deeper. Install with `python3 <chrono-weaver-dir>/scripts/skill_tool.py add <draft-dir> -a trae --copy` — it copies `scripts/` as part of the whole tree; a Markdown-only `cp` does not.
+The tool lives at `scripts/<verb>-<object>.<ext>`, one level deep, referenced by a path relative to the skill root. Never nest deeper. Install with `python3 <chrono-weaver-dir>/scripts/skill_tool.py add <draft-dir> --copy` — it copies `scripts/` as part of the whole tree; a Markdown-only `cp` does not.
 
 Make the intent explicit. "Run `scripts/check-links.py` to list broken links" means execute. "See `scripts/check-links.py` for the resolution algorithm" means read. A future session must not have to guess.
 

@@ -3,7 +3,7 @@
 
 A Python subset of the `skills` CLI (vercel-labs/skills), plus scaffolding:
 
-  init <name>                 Create a skill template
+  init <name>                 Create ./<name>/SKILL.md (or --root DIR/<name>)
   validate <dir>              Check SKILL.md format, links, and placeholders
   add <source>                Install a local skill directory or Git repository
   list [--json]               List installed skills and lock status
@@ -47,6 +47,8 @@ G_AGENTS = "~/.agents/skills"
 # Project path, global path. Source: https://github.com/vercel-labs/skills docs/agents.md
 # Shared Agent Skills locations are intentional: many agents read .agents/skills.
 AGENTS = {
+    # Vendor-neutral target: the shared Agent Skills locations, not one vendor.
+    "shared": (P_AGENTS, G_AGENTS),
     "aider-desk": (".aider-desk/skills", "~/.aider-desk/skills"),
     "amp": (P_AGENTS, "~/.config/agents/skills"),
     "replit": (P_AGENTS, "~/.config/agents/skills"),
@@ -290,15 +292,9 @@ def selected_agents(values, global_, fallback=None):
     if fallback:
         return sorted(set(a for a in fallback
                           if a in AGENTS and (not global_ or AGENTS[a][1])))
-    detected = []
-    for agent, (project_path, global_path) in AGENTS.items():
-        directory = agent_dir(agent, global_)
-        marker = directory.parent
-        if marker.exists() and (global_ or marker != project_root()):
-            detected.append(agent)
-    if not detected:
-        raise ToolError("no coding agent detected; pass -a trae (or claude-code, codex, ...)")
-    return sorted(set(detected))
+    # No host guessing: shared Agent Skills paths work with any compatible agent.
+    # Pass -a/--agent to populate vendor-specific directories as well.
+    return ["shared"]
 
 
 # ---------------------------------------------------------------------------
@@ -1028,7 +1024,7 @@ def build_parser():
 
     p = sub.add_parser("init", help="create a SKILL.md template")
     p.add_argument("name")
-    p.add_argument("--root", default=".trae/skills")
+    p.add_argument("--root", default=".")
     p.add_argument("--kind", choices=["technique", "discipline"], default="technique")
     p.set_defaults(func=cmd_init)
 

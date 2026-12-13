@@ -1,8 +1,10 @@
 # Skill Format
 
-The exact shape a Trae skill must have, and the writing rules that decide whether a future session finds and reads it.
+The portable shape an Agent Skills-compatible coding agent reads, and the writing rules that decide whether a future session finds and uses it. Host-specific directories and fields are adapters, not the default.
 
 **Load this reference when:** you are authoring a new `SKILL.md`, choosing its frontmatter, deciding whether to split content into supporting files, or a validation error mentions name, description, links, or layout.
+
+`<chrono-weaver-dir>` means the directory containing Chrono-Weaver's own `SKILL.md` and `scripts/`.
 
 ## Contents
 
@@ -13,14 +15,17 @@ The exact shape a Trae skill must have, and the writing rules that decide whethe
 - [Skill Types and Body Shape](#skill-types-and-body-shape)
 - [Progressive Disclosure](#progressive-disclosure)
 - [Validation](#validation)
+- [Portability Checklist](#portability-checklist)
 - [Multi-Agent Lifecycle](#multi-agent-lifecycle)
 
 ## Minimal Valid Skill
 
 ```
-.trae/skills/<skill-name>/
+.agents/skills/<skill-name>/
   SKILL.md
 ```
+
+`.agents/skills/` is the vendor-neutral project location used by the shared Agent Skills convention. Many hosts also read their own directory — `.claude/skills/`, `.trae/skills/`, `.cursor/skills/`, and others. Run `skill_tool.py agents` for the full project/global table, or pass `-a <host>` to `add`; the same `SKILL.md` applies everywhere.
 
 ```markdown
 ---
@@ -39,11 +44,11 @@ That is the whole requirement. Everything below improves discovery, reliability,
 
 | Field | Required | Rule |
 |---|---|---|
-| `name` | yes | Lowercase letters, digits, single hyphens; ≤ 64 chars; equal to the directory name. Trae is lenient with existing names, but the Agent Skills spec and cross-platform loaders are not — follow this. |
-| `description` | yes | **One single line**, 1–1024 chars. Trae displays it best under ~200 chars. Do not use a folded `>` or block `|` scalar: some indexers store the literal `>` as the description. |
-| `license`, `compatibility`, `metadata`, `allowed-tools` | no | Spec-level optional fields. Trae may ignore unknown fields; omit them unless the target harness documents support. Runtime requirements can go in `compatibility` (≤ 500 chars) for spec-compatible loaders. |
+| `name` | yes | Lowercase letters, digits, single hyphens; ≤ 64 chars; equal to the directory name. Some hosts are lenient with existing names, but the Agent Skills specification and cross-platform loaders are not — follow this for portability. |
+| `description` | yes | **One single line**, 1–1024 chars. Most host skill lists show the first ~200 chars, so put the trigger early. Do not use a folded `>` or block `|` scalar: some indexers store the literal `>` as the description. |
+| `license`, `compatibility`, `metadata`, `allowed-tools` | no | Spec-level optional fields. Hosts may ignore unknown fields; omit them unless every intended loader supports them or the target host documents them. Runtime requirements can go in `compatibility` (≤ 500 chars) for spec-compatible loaders. |
 
-Trae-only avatar fields (`mode`, `context`, `skills`, `custom-tools`, `allowed-tools` as a whitelist) belong to autonomous subagent personas, not ordinary process skills. Do not add `mode: agent` unless the user explicitly asked for an avatar/subagent.
+Host-specific fields such as `mode`, `context`, `skills`, `custom-tools`, or `allowed-tools` as a tool whitelist are **not portable**. Add them only when the target host's own documentation requires them; never assume another agent honors them, and never add `mode: agent` to an ordinary process skill unless the user explicitly requested that host's subagent/avatar form.
 
 ## Description Rules
 
@@ -73,15 +78,17 @@ description: Use when creating or improving a skill, or when the user says "turn
 ## Directory Layout
 
 ```
-skill-name/
+<agent-skill-root>/skill-name/
   SKILL.md                 # required: trigger, workflow, contract
   skill-format.md          # heavy reference: read on demand
   scripts/
     <verb>-<object>.py     # executable tool: run, do not paste into context
-  references/              # optional only if the harness convention uses it
+  references/              # optional; keep one level below SKILL.md
     ...
   assets/                  # templates and output artifacts, not instructions
 ```
+
+`<agent-skill-root>` is `.agents/skills` for the neutral/shared target, or the selected host's project/global skill directory from `agents`.
 
 - Keep references **one level deep** from `SKILL.md`. Do not chain `A.md → B.md → C.md`; an agent that reads only the first file never reaches the third.
 - Link every supporting file from `SKILL.md` with a relative Markdown link and a **read-this-when** cue: `[cli-contract.md](cli-contract.md) - Read this when the method ships a command-line tool.`
@@ -148,19 +155,41 @@ python3 <chrono-weaver-dir>/scripts/skill_tool.py validate <skill-dir> --json
 
 `validate` verifies: `SKILL.md` exists, name syntax, single-line description, description length warnings, line-count warning, placeholders, and relative file links in every bundled Markdown file (code examples ignored). It cannot judge whether the method is correct — that is what [verifying-a-skill.md](verifying-a-skill.md) is for.
 
+## Portability Checklist
+
+Run this before publishing a skill that claims to work across agents:
+
+- [ ] The minimal layout and default install target are `.agents/skills/<name>/`, not one vendor's directory.
+- [ ] Every vendor path appears only as an optional `-a <host>` adapter or an explicitly labeled example.
+- [ ] Instructions say "the host's skill list", "fresh subagent or new session", and "project instruction file" instead of requiring one vendor's tool names.
+- [ ] Frontmatter uses only portable fields; host-specific fields are isolated and marked optional.
+- [ ] The description contains the words a user would actually say: create/add/improve skill, "turn this into a skill", `skill-creator`, `SKILL.md`, relevant host names, and the problem's symptoms.
+- [ ] Commands use `python3` and stdlib-only scripts, or declare their runtime requirements; no shell-specific flag is presented as universal without a portability note.
+- [ ] Supporting-file links are relative and one level deep; no `@`-force-load links.
+- [ ] Verify once with the shared target and once with a vendor adapter (`-a claude-code`, `-a trae`, ...), using `--json` where supported.
+
+Audit leftover assumptions directly:
+
+```bash
+grep -nEi 'trae|claude|codex|cursor|gemini|copilot|TodoWrite|Skill tool|future Claude' \
+  SKILL.md *.md scripts/*.py
+```
+
+For every hit, ask: **is this a required default, or an optional adapter/example?** If it is a requirement, rewrite it in neutral terms or gate it behind host detection. Vendor names in the agent catalog and adapter tests are expected; vendor names in the main workflow are not.
+
 ## Multi-Agent Lifecycle
 
-`skill_tool.py` implements the local core of the Vercel `skills` CLI in Python, with no third-party packages. It supports 79 agent targets; paths follow `vercel-labs/skills/docs/agents.md`. Project scope is the default; `-g` uses global directories.
+`skill_tool.py` implements the local core of the Vercel `skills` CLI in Python, with no third-party packages. It supports the neutral `shared` target plus every adapter listed by `agents`; vendor paths follow `vercel-labs/skills/docs/agents.md`. `init` creates `./<name>/` unless `--root` is given. `add` defaults to project scope and the shared `.agents/skills` target; `-g` uses global directories and `-a <host>` adds a vendor-specific target.
 
 ```bash
 # Discover and install from a local folder or Git repository
 python3 <chrono-weaver-dir>/scripts/skill_tool.py add <source> --list
-python3 <chrono-weaver-dir>/scripts/skill_tool.py add <source> -s <name> -a trae --copy
+python3 <chrono-weaver-dir>/scripts/skill_tool.py add <source> -s <name> --copy
 python3 <chrono-weaver-dir>/scripts/skill_tool.py add owner/repo --skill '*' -a claude-code -y
 
 # Inspect and maintain
 python3 <chrono-weaver-dir>/scripts/skill_tool.py list
-python3 <chrono-weaver-dir>/scripts/skill_tool.py list -a trae --json
+python3 <chrono-weaver-dir>/scripts/skill_tool.py list -a shared --json
 python3 <chrono-weaver-dir>/scripts/skill_tool.py check          # exit 1 if updates/local changes exist
 python3 <chrono-weaver-dir>/scripts/skill_tool.py update [name...]
 python3 <chrono-weaver-dir>/scripts/skill_tool.py remove <name> -y

@@ -52,7 +52,7 @@ A failed applicable rung sends you back to Write. It never sends you forward to 
 
 ## Running the Baseline
 
-**A baseline run inside your own session measures you, not the method.** The agent must be fresh: no inherited context, no corrections, no hint of the answer. Dispatch a coding subagent with Agent, and make the prompt:
+**A baseline run inside your own session measures you, not the method.** The agent must be fresh: no inherited context, no corrections, no hint of the answer. Use the current host's fresh-subagent mechanism (a coding agent with write access when the task needs files), or a new session with only the prompt below. Make the prompt:
 
 - **Focused:** one trigger, one task. Two triggers in one prompt split the failure.
 - **Self-contained:** paste every file, command, and error string it needs. It cannot read your session.

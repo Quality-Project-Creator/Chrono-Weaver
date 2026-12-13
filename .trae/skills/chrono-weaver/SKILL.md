@@ -1,6 +1,6 @@
 ---
 name: chrono-weaver
-description: Use when creating or improving a skill, or capturing a workflow, fix, or repeated procedure for reuse - including extracting repeated operations into a CLI tool
+description: Use when creating, improving, or installing a skill - "turn this into a skill", skill-creator, SKILL.md, AGENTS.md, Claude Code/Codex/Cursor skills, or CLI extraction
 ---
 
 # Chrono-Weaver
@@ -29,7 +29,7 @@ Wrote the draft before checking the gap? Keep it outside the live skill director
 - Don't skip retrieval testing for a reference skill — "it is just docs" is the same excuse
 - Don't ship an improvement without replaying the failure it fixes
 - "Just a small addition" and "only a description tweak" are edits; verify the changed behavior
-- A half-written file under `.trae/skills/` is already a live skill — draft outside it
+- A half-written file under any live skill root (`.agents/skills/`, `.claude/skills/`, `.trae/skills/`, or the host equivalent) is already a live skill — draft outside it
 
 ## When to Use
 
@@ -59,7 +59,7 @@ digraph when_to_use {
 
 **Do not use this skill to:**
 - Run an existing skill — invoke that skill instead of rewriting it
-- Move a project-specific convention into a global skill — `AGENTS.md` owns it
+- Move a project-specific convention into a global skill — the project instruction file (`AGENTS.md`, `CLAUDE.md`, or the host equivalent) owns it
 - Encode a mechanically enforceable rule as prose — a hook, linter, test, or CI job owns it
 - Preserve a one-off story that will never recur — a test, comment, or commit is enough
 
@@ -78,7 +78,7 @@ All three converge: **Establish the gap → Extract or outline → Shape → Wri
 Choose the path and do its first action.
 
 - **Harvest:** reconstruct the run from traces. Read [mining-a-method.md](mining-a-method.md). Check whether an installed skill already covers the trigger — if so, switch to Improve.
-- **Author:** answer four intent questions: what should the skill enable; when should it trigger; what output shape or lookup result is expected; what proves it worked. Search installed skills for overlap, then choose the type: technique, pattern, reference, or discipline.
+- **Author:** answer four intent questions: what should the skill enable; when should it trigger; what output shape or lookup result is expected; what proves it worked. Search the host's available-skill list and run `skill_tool.py list -a '*' --json` (plus `-g` for global skills) for overlap, then choose the type: technique, pattern, reference, or discipline.
 - **Improve:** read the existing `SKILL.md` and the reference named by the failure. Copy it to a snapshot outside the workspace, reproduce the exact failure with the old version, and classify it:
 
 | Symptom | Diagnosis | Edit surface |
@@ -101,7 +101,7 @@ Choose the path and do its first action.
 | The method is… | Route it to |
 |---|---|
 | One-off; no recurrence | A test or comment |
-| A project convention | `AGENTS.md` |
+| A project convention | The project instruction file (`AGENTS.md` / `CLAUDE.md` / host equivalent) |
 | Mechanically enforceable | Hook, linter, or CI |
 | A few lines, or already covered | A gotcha in the existing skill |
 | Repeated, deterministic, parameterizable | A CLI tool plus its contract |
@@ -166,7 +166,7 @@ The CLI test: repeated at least three times or in two sessions, same inputs to s
 
 ### Step 5: Write
 
-Draft **outside** `.trae/skills/` — for example `/tmp/chrono-weaver-drafts/<name>/`. For an improvement, copy the existing skill tree into that draft directory so supporting files and `scripts/` survive installation. `<chrono-weaver-dir>` below is the directory containing this `SKILL.md` (in a workspace install: `.trae/skills/chrono-weaver`).
+Draft **outside every live skill root** — for example `/tmp/chrono-weaver-drafts/<name>/`. For an improvement, copy the existing skill tree into that draft directory so supporting files and `scripts/` survive installation. `<chrono-weaver-dir>` below is the directory containing this `SKILL.md`, wherever the current host installed it.
 
 Scaffold a new skill with this skill's `scripts/skill_tool.py`:
 
@@ -230,14 +230,14 @@ A report of "I followed the skill" is not proof. Use the method's own command, a
 
 ```bash
 python3 <chrono-weaver-dir>/scripts/skill_tool.py validate <draft-dir>
-python3 <chrono-weaver-dir>/scripts/skill_tool.py add <draft-dir> -a trae --copy
+python3 <chrono-weaver-dir>/scripts/skill_tool.py add <draft-dir> --copy
 ```
 
-`add` validates first and copies the **whole tree** — including `scripts/`. It records the source, agent targets, install mode, and content hash in `skills-lock.json`; project installs live in `.agents/skills/<name>` and are linked or copied into each agent directory. Use `-g` for the user scope and `-a claude-code`, `-a codex`, `-a '*'` for other agents. Run `agents` for all 79 supported targets.
+`add` validates first and copies the **whole tree** — including `scripts/`. With no `-a`, it installs to the vendor-neutral `.agents/skills/<name>` target. It records the source, agent targets, install mode, and content hash in `skills-lock.json`; project installs keep a canonical copy in `.agents/skills/<name>` and are linked or copied into each selected agent directory. Use `-g` for the user scope and `-a <host>` (repeatable) or `-a '*'` for specific agents. Run `agents` for the shared target and every supported host path.
 
 If the project is a Git repository, review `git status --short` so you know exactly what changed. Commit or push only when your human partner asks. Keep drafts and old-version snapshots outside the workspace; delete them when the work is verified.
 
-**Artifact:** `.trae/skills/<name>/` with `SKILL.md`, linked references, and any scripts.
+**Artifact:** `<target-skill-root>/<name>/` with `SKILL.md`, linked references, and any scripts. The default target is `.agents/skills/<name>/`; a host-specific `-a` selects its documented directory.
 
 **Done when:** `list --json` reports the skill as `tracked`, `validate` passes on the installed copy, and no half-written draft remains in the live directory.
 
@@ -342,7 +342,7 @@ If the project is a Git repository, review `git status --short` so you know exac
 
 **Tool:** `scripts/skill_tool.py` is a dependency-free Python subset of the Vercel `skills` CLI plus `init`: `add`, `list`, `check` (updates), `update`, `remove`, `install` (restore), `find`, `agents`, `validate`, and `init`. Use `--json` for concise machine output. Run `python3 <chrono-weaver-dir>/scripts/skill_tool.py --help`, or read [skill-format.md](skill-format.md), for examples.
 
-**Baseline format skill:** the host's built-in `skill-creator` defines the minimal `.trae/skills/<name>/SKILL.md` contract. If the host mandates invoking it, do so; this skill adds gap-finding, extraction, CLI shaping, and verification. `superpowers:writing-skills`, if installed, covers skill TDD and pressure testing in greater depth — related, not required.
+**Format baseline:** [skill-format.md](skill-format.md) defines the portable `SKILL.md` contract. If the current host provides a mandatory `skill-creator` skill, invoke it too and follow any host-specific fields it requires; this skill adds gap-finding, extraction, multi-agent installation, CLI shaping, and verification. A skill-authoring TDD guide such as `superpowers:writing-skills`, if installed, covers pressure testing in greater depth — related, not required.
 
 ## The Bottom Line
 

@@ -4,6 +4,8 @@ A method you already used survives only as traces; mining rebuilds it into steps
 
 **Load this reference when:** you have a method that already worked and need to reconstruct it from traces, or when you are deciding whether it deserves a skill at all.
 
+`<chrono-weaver-dir>` means the directory containing Chrono-Weaver's own `SKILL.md` and `scripts/`.
+
 ## Contents
 
 - [Where a Method Lives](#where-a-method-lives)
@@ -24,8 +26,8 @@ Mine every source that still holds the run. One command or one question per sour
 | Error output, CI and build logs | "What was the first observable message? Which line of output identified the failing layer?" | Symptom strings that become trigger keywords |
 | Ad-hoc scripts written during the run | "Which of these is re-typed every time? Which one is deterministic?" | CLI candidates — read [distilling-to-cli.md](distilling-to-cli.md) when a step repeats with the same inputs |
 | Tests and checks written during the run | "Which single command proves the method worked? What was the failing-before, passing-after pair?" | The check the skill must carry |
-| Project docs — AGENTS.md, README, runbooks, PR comments | `grep -rn "<term>" AGENTS.md docs/`; "Is this already written down as a project convention?" | Source material, and the routing decision |
-| Installed skills, as a negative source | `grep -rl "<keyword>" .trae/skills/*/SKILL.md ~/.trae/skills/*/SKILL.md 2>/dev/null`; "Which names in this session's available-skills list match the trigger?" | What already covers the method |
+| Project docs — `AGENTS.md` / `CLAUDE.md` / host instructions, README, runbooks, PR comments | `grep -rn "<term>" AGENTS.md CLAUDE.md .github docs/ 2>/dev/null`; "Is this already written down as a project convention?" | Source material, and the routing decision |
+| Installed skills, as a negative source | `python3 <chrono-weaver-dir>/scripts/skill_tool.py list -a '*' --json` and the same with `-g`; also search every skill root the current host loads with `grep -rl "<keyword>" <skill-root>/*/SKILL.md`. "Which names in this session's available-skills list match the trigger?" | What already covers the method |
 | The artifact the method produced | "What does success look like as a file or as command output?" | The output shape a future run must match |
 
 **A method that was used once exists only as traces; mining reconstructs its ordered steps, its corrections, and its proof.**
@@ -54,7 +56,7 @@ Run them in order. Each check is one command or one question you can answer.
 |------|-------|-------------|
 | Recurrence | `git log --grep="<symptom>" --oneline` returns ≥ 2 hits, or the symptom appears in ≥ 2 modules, or your human partner names it as a class ("every time we...") | Stop. A test or a comment. |
 | Not already obvious | Baseline: does a fresh agent, given the trigger with no skill, already reach the end state? | It succeeds without the skill — stop, or keep only the one non-obvious gotcha |
-| Portable | "Would you run this in a different repo, with different names and values?" | AGENTS.md |
+| Portable | "Would you run this in a different repo, with different names and values?" | The project instruction file (`AGENTS.md` / `CLAUDE.md` / host equivalent) |
 | Needs judgment | "Can a regex, linter, hook, or CI job enforce it end to end?" | A hook, linter, or CI job |
 | Not already covered | Run the skill-overlap search above: does one installed skill already cover most of the method? | A gotcha in that skill |
 | Verifiable end state | "Which command or assertion proves a future run succeeded?" | Distill nothing until you can name it |
@@ -73,7 +75,7 @@ A failed gate is a destination, not a rejection.
 | The method | Route it to |
 |----------------|-------------|
 | One-off; it will not recur | A test or a comment |
-| A project convention | AGENTS.md |
+| A project convention | The project instruction file |
 | Mechanically enforceable | A hook, linter, or CI job |
 | A few lines, or already covered by an installed skill | A gotcha in an existing skill |
 | Repeated, deterministic, parameterizable | A CLI program |

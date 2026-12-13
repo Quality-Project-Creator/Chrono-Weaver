@@ -89,9 +89,13 @@ try:
         if skill_tool.hash_tree(case) != expected:
             failures.append(f"hash vector {i} does not match Vercel spec")
 
-    # 1. init and validate remain usable
-    run("init", "demo-init", "--root", tmp / "drafts", expect=0)
-    run("validate", tmp / "drafts" / "demo-init", expect=0)
+    # 1. init defaults to a plain <name>/ directory, not a vendor's live root
+    run("init", "demo-init", expect=0)
+    if not (PROJECT / "demo-init" / "SKILL.md").is_file():
+        failures.append("init did not create ./demo-init/SKILL.md")
+    run("validate", PROJECT / "demo-init", expect=0)
+    run("init", "demo-draft", "--root", tmp / "drafts", expect=0)
+    run("validate", tmp / "drafts" / "demo-draft", expect=0)
 
     # 2. add a local skill to Trae, copies + canonical store + v2 lock
     src = make_skill(tmp / "src", "demo")
@@ -106,6 +110,15 @@ try:
         failures.append(f"lock hash/version wrong: {entry}")
     if "trae" not in entry.get("agents", []):
         failures.append(f"lock does not remember target agent: {entry}")
+
+    # 2b. no -a means the neutral shared target, not a guessed vendor
+    shared_src = make_skill(tmp / "src", "shared-default")
+    run("add", str(shared_src), "--copy", expect=0)
+    if not (PROJECT / ".agents" / "skills" / "shared-default" / "SKILL.md").is_file():
+        failures.append("default add did not use .agents/skills")
+    if read_lock()["skills"]["shared-default"].get("agents") != ["shared"]:
+        failures.append("default add did not record the shared agent")
+    run("remove", "shared-default", "-y", expect=0)
 
     # 3. list reports tracked JSON
     p = run("list", "--json")
@@ -218,8 +231,10 @@ try:
     # 13. agent catalog and input errors
     p = run("agents", "--json")
     agents = json.loads(p.stdout)
-    if len(agents) < 75 or not any(a["name"] == "trae" and a["project"] == ".trae/skills" for a in agents):
-        failures.append("agent catalog is incomplete")
+    if len(agents) < 75 or not any(a["name"] == "shared" and a["project"] == ".agents/skills" for a in agents):
+        failures.append("agent catalog lacks the shared target")
+    if not any(a["name"] == "trae" and a["project"] == ".trae/skills" for a in agents):
+        failures.append("Trae adapter missing from the all-agent catalog")
     run("add", str(tmp / "missing"), expect=2)
     run("add", str(src3), "-a", "not-an-agent", expect=2)
     run("remove", "never-installed", expect=1)
