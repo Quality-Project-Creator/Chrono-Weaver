@@ -203,6 +203,7 @@ python3 <chrono-weaver-dir>/scripts/skill_tool.py agents
 - `skills-lock.json` (project) or `~/.agents/.skill-lock.json` (global) records `source`, `sourceType`, `skillPath`, `commit`, `agents`, `installMode`, and a v2 `computedHash`. The hash matches the documented Vercel algorithm and its test vectors.
 - `list` reports `tracked`, `modified`, `untracked`, or `missing`. `check` is read-only and exits 1 on changes, making it usable in CI. `update` reinstalls from the recorded local path or Git commit tip.
 - `remove --all` deletes only lock-tracked skills; hand-written untracked skills are skipped.
+- Names and `skillPath` values are validated against traversal; symlinks inside a source skill are rejected rather than followed; URL credentials are stripped before a source is written to the lock. Unknown lock fields are preserved.
 - `find` searches `skills.sh`; set `SKILLS_API_URL` to override the registry base. Registry security audits, npm sync, and launching an agent via `use` are out of scope for this single file.
 
 After changing `skill_tool.py`, run its dependency-free lifecycle test:

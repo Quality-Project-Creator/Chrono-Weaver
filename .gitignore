@@ -1,7 +1,37 @@
+# Safety ignores
 node_modules/
 target/
 __pycache__/
 .env
+.env.*
 dist/
 *.log
+.DS_Store
+
+# Delivery boundary: this repository publishes only Chrono-Weaver.
+# Ignore every untracked path by default; unignore the skill and its parents.
+/*
+!/.gitignore
+!/README.md
+!/.trae/
+/.trae/*
+!/.trae/skills/
+/.trae/skills/*
+!/.trae/skills/chrono-weaver/
+!/.trae/skills/chrono-weaver/**
+
+# Never publish local skill-manager state or installed copies.
+skills-lock.json
+.agents/
+.claude/
+.codex/
+.cursor/
+.gemini/
+.trae-cn/
+
+# Re-assert generated/secret exclusions after the skill-tree unignore.
+__pycache__/
+*.py[cod]
+.env
+.env.*
 .DS_Store

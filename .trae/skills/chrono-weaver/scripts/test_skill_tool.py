@@ -228,7 +228,61 @@ try:
     if not (PROJECT / ".agents" / "skills" / "alpha" / "SKILL.md").is_file():
         failures.append("multi-skill restore did not use skillPath")
 
-    # 13. agent catalog and input errors
+    # 13. security: lock skillPath cannot escape the recorded source root
+    outside = tmp / "outside-source"
+    make_skill(outside, "escaped")
+    lock = read_lock()
+    lock["skills"]["alpha"]["skillPath"] = "../../outside-source"
+    lock["skills"]["alpha"]["source"] = str(mono)
+    lock["skills"]["alpha"]["sourceType"] = "local"
+    lock["skills"]["alpha"]["agents"] = ["trae"]
+    write_lock = lock_path()
+    write_lock.write_text(json.dumps(lock))
+    run("install", "--frozen-lockfile", expect=2)
+    if not (outside / "escaped" / "SKILL.md").is_file():
+        failures.append("path-traversal test fixture was removed")
+
+    # 13b. malicious agent names in a lock are rejected too
+    try:
+        skill_tool.lock_agents({"agents": ["../../escape"]}, False)
+        failures.append("lock agent traversal was accepted")
+    except skill_tool.ToolError:
+        pass
+
+    # 14. security: remove cannot traverse out of the agent skill directory
+    escape = PROJECT / "escape"
+    escape.mkdir()
+    (escape / "SKILL.md").write_text("---\nname: escape\ndescription: x\n---\n")
+    run("remove", "../../escape", "-a", "trae", "-y", expect=2)
+    if not (escape / "SKILL.md").is_file():
+        failures.append("remove traversal deleted a directory outside the skills root")
+
+    # 15. security: nested symlinks are rejected, not followed into external files
+    linked = make_skill(tmp / "src", "symlinked")
+    secret = tmp / "outside-secret.txt"
+    secret.write_text("dummy-secret")
+    (linked / "secret.txt").symlink_to(secret)
+    run("add", str(linked), "-a", "trae", "--copy", expect=2)
+    if (PROJECT / ".agents" / "skills" / "symlinked" / "secret.txt").exists():
+        failures.append("symlinked external file was copied into the installed skill")
+
+    # 16. security/lock fidelity: URL userinfo is stripped and unknown fields survive updates
+    redacted = skill_tool.source_label("https://ghp_dummy@github.com/acme/repo.git")
+    if "ghp_dummy" in redacted or "@" in redacted.split("://", 1)[-1].split("/", 1)[0]:
+        failures.append(f"credentials survived source redaction: {redacted}")
+    lock = read_lock()
+    lock["skills"]["alpha"]["skillPath"] = "skills/alpha"
+    lock["customTop"] = {"keep": True}
+    lock["skills"]["alpha"]["sourceUrl"] = "https://example.invalid/original"
+    write_lock.write_text(json.dumps(lock))
+    run("update", "alpha", expect=0)
+    updated = read_lock()
+    if updated.get("customTop") != {"keep": True}:
+        failures.append("update dropped unknown top-level lock fields")
+    if updated["skills"]["alpha"].get("sourceUrl") != "https://example.invalid/original":
+        failures.append("update dropped unknown entry fields")
+
+    # 17. agent catalog and input errors
     p = run("agents", "--json")
     agents = json.loads(p.stdout)
     if len(agents) < 75 or not any(a["name"] == "shared" and a["project"] == ".agents/skills" for a in agents):

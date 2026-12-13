@@ -249,10 +249,8 @@ def agent_dir(agent, global_):
 
 
 def canonical_dir(name, global_):
-    if not SAFE_NAME_RE.match(name):
-        raise ToolError(f"unsafe skill name in lock or request: {name!r}")
     base = Path.home() / ".agents" / "skills" if global_ else project_root() / ".agents" / "skills"
-    return base / name
+    return safe_child(base, name)
 
 
 def lock_path(global_):
@@ -276,8 +274,16 @@ def load_lock(global_):
 def save_lock(lock, global_):
     path = lock_path(global_)
     path.parent.mkdir(parents=True, exist_ok=True)
-    ordered = {"version": LOCK_VERSION, "skills": {k: lock["skills"][k] for k in sorted(lock["skills"])}}
-    path.write_text(json.dumps(ordered, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    # Preserve unknown top-level and per-entry fields written by other tools.
+    lock["version"] = LOCK_VERSION
+    lock["skills"] = {k: lock["skills"][k] for k in sorted(lock["skills"])}
+    temp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        temp.write_text(json.dumps(lock, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(temp, path)
+    finally:
+        if temp.exists():
+            temp.unlink()
 
 
 def selected_agents(values, global_, fallback=None):
@@ -306,17 +312,21 @@ def hash_tree(root):
     root = Path(root)
     files = []
     seen = set()
-    for dirpath, dirnames, filenames in os.walk(root, followlinks=True):
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
         real = Path(dirpath).resolve()
         if real in seen:
             dirnames[:] = []
             continue
         seen.add(real)
-        dirnames[:] = [d for d in dirnames if d not in EXCLUDE_DIRS]
+        dirnames[:] = [d for d in dirnames if d not in EXCLUDE_DIRS
+                       and not (Path(dirpath) / d).is_symlink()]
         for name in filenames:
             if name in EXCLUDE_FILES:
                 continue
             path = Path(dirpath) / name
+            if path.is_symlink():
+                # Never hash or copy a link whose target lives outside the skill.
+                continue
             try:
                 data = path.read_bytes()
             except OSError:
@@ -425,8 +435,12 @@ def looks_like_git(source):
 
 
 def run_git(args, cwd=None, timeout=180):
+    env = os.environ.copy()
+    if not sys.stdin.isatty():
+        env["GIT_TERMINAL_PROMPT"] = "0"
     try:
-        proc = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=timeout)
+        proc = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True,
+                              timeout=timeout, env=env)
     except FileNotFoundError:
         raise ToolError("git is required for remote sources")
     except subprocess.TimeoutExpired:
@@ -439,7 +453,10 @@ def run_git(args, cwd=None, timeout=180):
 
 def normalize_source(source):
     """Turn common GitHub/GitLab shorthand into a cloneable URL."""
-    if Path(source).expanduser().exists() or "://" in source or source.startswith("git@"):
+    if "://" in source:
+        # Never put URL userinfo in argv or lock output; use the Git credential helper.
+        return source_label(source)
+    if Path(source).expanduser().exists() or source.startswith("git@"):
         return source
     if source.startswith("github:"):
         return "https://github.com/" + source.split(":", 1)[1].rstrip("/") + ".git"
@@ -506,6 +523,23 @@ def skill_name(skill_dir):
 
 def source_label(source, absolute=False):
     source = str(source)
+    if "://" in source:
+        try:
+            parts = urllib.parse.urlsplit(source)
+            if parts.username is not None or parts.password is not None:
+                host = parts.hostname or ""
+                if parts.port:
+                    host += f":{parts.port}"
+                source = urllib.parse.urlunsplit((parts.scheme, host, parts.path, parts.query, parts.fragment))
+        except ValueError:
+            # Malformed authority: redact conservatively rather than printing userinfo.
+            source = re.sub(r"(://)[^/@\s]+@", r"\1", source)
+    elif source.startswith("git@") and "@" in source[4:].split(":", 1)[0]:
+        # scp-like URL: user@host:path. Keep the conventional git@ user, strip any
+        # accidental credential prefix before it.
+        user_host, sep, path = source.partition(":")
+        if sep and "@" in user_host:
+            source = "git@" + user_host.rsplit("@", 1)[1] + ":" + path
     path = Path(source).expanduser() if "://" not in source and not source.startswith("git@") else None
     if path is not None:
         resolved = path.resolve()
@@ -522,6 +556,64 @@ def source_label(source, absolute=False):
 # Install / remove / list
 # ---------------------------------------------------------------------------
 
+def safe_child(root, name):
+    """Join a lock/CLI-provided name without allowing path traversal."""
+    if not SAFE_NAME_RE.fullmatch(name or ""):
+        raise ToolError(f"invalid skill name {name!r}; expected letters, digits, '.', '_' or '-'")
+    root = Path(root)
+    candidate = root / name
+    if candidate.parent.resolve() != root.resolve():
+        raise ToolError(f"unsafe skill path: {name!r}")
+    return candidate
+
+
+def validate_relative_skill_path(relative):
+    relative = (relative or ".").replace("\\", "/")
+    rel_path = Path(relative)
+    if rel_path.is_absolute() or ".." in rel_path.parts:
+        raise ToolError(f"unsafe skillPath in lock: {relative!r}")
+    return relative
+
+
+def safe_source_subpath(root, relative):
+    """Resolve skillPath strictly below the recorded source root."""
+    root = Path(root).resolve()
+    relative = validate_relative_skill_path(relative)
+    candidate = (root / relative).resolve()
+    if candidate != root and not candidate.is_relative_to(root):
+        raise ToolError(f"skillPath escapes its source root: {relative!r}")
+    return candidate
+
+
+def lock_agents(entry, global_):
+    values = entry.get("agents") or ["shared"]
+    return selected_agents(values, global_)
+
+
+def copy_skill_tree(source, destination):
+    """Copy regular files only; reject links instead of following them outside root."""
+    source = Path(source).resolve()
+
+    def walk(src_dir, dst_dir, relative=""):
+        for entry in sorted(os.scandir(src_dir), key=lambda e: e.name):
+            rel = f"{relative}/{entry.name}" if relative else entry.name
+            if entry.name in EXCLUDE_FILES or entry.name in EXCLUDE_DIRS:
+                continue
+            if entry.is_symlink():
+                raise ToolError(f"symbolic link is not allowed inside a skill: {rel}")
+            src = Path(entry.path)
+            dst = dst_dir / entry.name
+            if entry.is_dir(follow_symlinks=False):
+                dst.mkdir(parents=True, exist_ok=True)
+                walk(src, dst, rel)
+            elif entry.is_file(follow_symlinks=False):
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, dst)
+            # Ignore sockets/FIFOs/devices rather than copying them.
+
+    walk(source, destination)
+
+
 def remove_path(path):
     path = Path(path)
     if path.is_symlink() or path.is_file():
@@ -536,7 +628,8 @@ def install_skill_tree(skill_dir, name, agents, global_, copy_mode, source, sour
     if errors:
         raise ToolError(f"invalid skill {skill_dir}: " + "; ".join(errors))
 
-    source_resolved = Path(skill_dir).resolve()
+    source = source_label(source, absolute=global_ and source_type == "local")
+    source_resolved = safe_source_subpath(skill_dir, ".")
     canonical = canonical_dir(name, global_)
     canonical_resolved = canonical.resolve()
     if source_resolved != canonical_resolved:
@@ -545,13 +638,14 @@ def install_skill_tree(skill_dir, name, agents, global_, copy_mode, source, sour
         if canonical.exists() or canonical.is_symlink():
             remove_path(canonical)
         canonical.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(skill_dir, canonical, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        canonical.mkdir(parents=True, exist_ok=True)
+        copy_skill_tree(source_resolved, canonical)
 
     installed_agents = []
     actual_copy = copy_mode
     for agent in agents:
         target_dir = agent_dir(agent, global_)
-        target = target_dir / name
+        target = safe_child(target_dir, name)
         target_resolved = target.resolve()
         if target_resolved == canonical_resolved or target_resolved == source_resolved:
             installed_agents.append(agent)
@@ -564,27 +658,31 @@ def install_skill_tree(skill_dir, name, agents, global_, copy_mode, source, sour
             remove_path(target)
         target_dir.mkdir(parents=True, exist_ok=True)
         if copy_mode:
-            shutil.copytree(canonical, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+            target.mkdir(parents=True, exist_ok=True)
+            copy_skill_tree(canonical, target)
         else:
             try:
                 target.symlink_to(canonical, target_is_directory=True)
             except OSError:
-                shutil.copytree(canonical, target)
+                target.mkdir(parents=True, exist_ok=True)
+                copy_skill_tree(canonical, target)
                 actual_copy = True
         installed_agents.append(agent)
 
     lock = load_lock(global_)
     entry = {
+        **lock["skills"].get(name, {}),  # preserve fields owned by other skill tools
         "source": source,
         "sourceType": source_type,
         "computedHash": hash_tree(canonical),
         "agents": installed_agents,
         "installMode": "copy" if actual_copy else "link",
     }
-    if skill_path:
-        entry["skillPath"] = skill_path
+    entry["skillPath"] = skill_path or "."
     if commit:
         entry["commit"] = commit
+    else:
+        entry.pop("commit", None)  # a local reinstall must not retain a stale Git revision
     lock["skills"][name] = entry
     save_lock(lock, global_)
     for warning in warnings:
@@ -713,13 +811,16 @@ def entry_source_dir(entry):
     path = Path(source).expanduser()
     if not path.is_absolute():
         path = project_root() / path
-    skill_path = entry.get("skillPath") or "."
-    return path / skill_path
+    return safe_source_subpath(path, entry.get("skillPath"))
+
+
+def git_source_dir(root, entry):
+    return safe_source_subpath(root, entry.get("skillPath"))
 
 
 def update_available(name, entry, global_):
     if entry.get("sourceType") == "git":
-        return remote_commit(entry["source"]) != entry.get("commit")
+        return remote_commit(normalize_source(entry["source"])) != entry.get("commit")
     source_dir = entry_source_dir(entry)
     if not source_dir.exists():
         raise ToolError(f"{name}: source missing: {source_dir}")
@@ -728,6 +829,8 @@ def update_available(name, entry, global_):
 
 def cmd_check(args):
     lock = load_lock(args.global_)
+    for name in args.names:
+        safe_child(project_root(), name)
     names = args.names or sorted(lock["skills"])
     unknown = [n for n in names if n not in lock["skills"]]
     if unknown:
@@ -735,7 +838,7 @@ def cmd_check(args):
     changes = []
     for name in names:
         entry = lock["skills"][name]
-        row = scan_installed(entry.get("agents") or [], args.global_).get(name)
+        row = scan_installed(lock_agents(entry, args.global_), args.global_).get(name)
         status = skill_status(name, entry, row, args.global_)
         if status in {"modified", "missing"}:
             changes.append({"name": name, "kind": status})
@@ -753,7 +856,8 @@ def cmd_check(args):
 
 def restore_entry(name, entry, global_, force=False, frozen=False, dry_run=False,
                   agents_override=None):
-    agents = agents_override or entry.get("agents") or selected_agents(None, global_)
+    validate_relative_skill_path(entry.get("skillPath"))
+    agents = agents_override or lock_agents(entry, global_)
     copy_mode = entry.get("installMode") == "copy"
     canonical = canonical_dir(name, global_)
     intact = canonical.exists() and hash_tree(canonical) == entry.get("computedHash")
@@ -777,8 +881,8 @@ def restore_entry(name, entry, global_, force=False, frozen=False, dry_run=False
     temp_clone = None
     try:
         if entry.get("sourceType") == "git":
-            temp_clone = clone_git(entry["source"], entry.get("commit"))
-            source_dir = temp_clone / entry.get("skillPath", ".")
+            temp_clone = clone_git(normalize_source(entry["source"]), entry.get("commit"))
+            source_dir = git_source_dir(temp_clone, entry)
             commit = entry.get("commit")
         else:
             source_dir = entry_source_dir(entry)
@@ -803,6 +907,8 @@ def restore_entry(name, entry, global_, force=False, frozen=False, dry_run=False
 
 def cmd_update(args):
     lock = load_lock(args.global_)
+    for name in args.names:
+        safe_child(project_root(), name)
     names = args.names or sorted(lock["skills"])
     unknown = [n for n in names if n not in lock["skills"]]
     if unknown:
@@ -811,11 +917,11 @@ def cmd_update(args):
     for name in names:
         entry = lock["skills"][name]
         if entry.get("sourceType") == "git":
-            temp_clone = clone_git(entry["source"])
+            temp_clone = clone_git(normalize_source(entry["source"]))
             try:
-                source_dir = temp_clone / entry.get("skillPath", ".")
+                source_dir = git_source_dir(temp_clone, entry)
                 commit = run_git(["rev-parse", "HEAD"], cwd=temp_clone)
-                install_skill_tree(source_dir, name, entry.get("agents") or selected_agents(None, args.global_),
+                install_skill_tree(source_dir, name, lock_agents(entry, args.global_),
                                    args.global_, entry.get("installMode") == "copy", entry["source"], "git",
                                    skill_path=entry.get("skillPath"), commit=commit, overwrite=True)
             finally:
@@ -824,7 +930,7 @@ def cmd_update(args):
             source_dir = entry_source_dir(entry)
             if not source_dir.exists():
                 raise ToolError(f"{name}: source missing: {source_dir}")
-            install_skill_tree(source_dir, name, entry.get("agents") or selected_agents(None, args.global_),
+            install_skill_tree(source_dir, name, lock_agents(entry, args.global_),
                                args.global_, entry.get("installMode") == "copy", entry["source"], "local",
                                overwrite=True)
         output.append({"name": name, "status": "updated"})
@@ -847,6 +953,7 @@ def cmd_remove(args):
 
     plan, skipped, missing = [], [], []
     for name in names:
+        safe_child(project_root(), name)
         entry = lock["skills"].get(name)
         if args.all and not entry:
             skipped.append(name)
@@ -858,7 +965,7 @@ def cmd_remove(args):
         if args.agent:
             targets = set(agents)
         elif entry:
-            targets = set(entry.get("agents") or [])
+            targets = set(lock_agents(entry, args.global_))
         else:
             targets = set(row["agents"])
         plan.append((name, entry, targets))
@@ -926,7 +1033,10 @@ def cmd_find(args):
     request = urllib.request.Request(f"{base}/api/search?{params}", headers={"User-Agent": "skill-tool"})
     try:
         with urllib.request.urlopen(request, timeout=20) as response:
-            data = json.load(response)
+            raw = response.read(2_000_001)
+        if len(raw) > 2_000_000:
+            raise ToolError("search response exceeds 2 MiB")
+        data = json.loads(raw)
     except (OSError, json.JSONDecodeError) as exc:
         raise ToolError(f"search failed: {exc}")
     skills = data.get("skills", [])[:args.limit]
