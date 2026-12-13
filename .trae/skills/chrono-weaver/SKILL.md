@@ -202,10 +202,10 @@ Budget and structure:
 Run the structural check before proving behavior:
 
 ```bash
-python3 <chrono-weaver-dir>/scripts/skill_tool.py check <draft-dir>
+python3 <chrono-weaver-dir>/scripts/skill_tool.py validate <draft-dir>
 ```
 
-**Done when:** `check` exits 0 and every placeholder is replaced.
+**Done when:** `validate` exits 0 and every placeholder is replaced.
 
 ### Step 6: Prove
 
@@ -229,17 +229,17 @@ A report of "I followed the skill" is not proof. Use the method's own command, a
 ### Step 7: Install
 
 ```bash
-python3 <chrono-weaver-dir>/scripts/skill_tool.py check <draft-dir>
-python3 <chrono-weaver-dir>/scripts/skill_tool.py install <draft-dir> --root .trae/skills
+python3 <chrono-weaver-dir>/scripts/skill_tool.py validate <draft-dir>
+python3 <chrono-weaver-dir>/scripts/skill_tool.py add <draft-dir> -a trae --copy
 ```
 
-The installer validates first, derives the destination from `name`, and copies the **whole tree** — including `scripts/`. It reports installed files that are absent from the draft instead of deleting them silently; resolve those orphans deliberately.
+`add` validates first and copies the **whole tree** — including `scripts/`. It records the source, agent targets, install mode, and content hash in `skills-lock.json`; project installs live in `.agents/skills/<name>` and are linked or copied into each agent directory. Use `-g` for the user scope and `-a claude-code`, `-a codex`, `-a '*'` for other agents. Run `agents` for all 79 supported targets.
 
 If the project is a Git repository, review `git status --short` so you know exactly what changed. Commit or push only when your human partner asks. Keep drafts and old-version snapshots outside the workspace; delete them when the work is verified.
 
 **Artifact:** `.trae/skills/<name>/` with `SKILL.md`, linked references, and any scripts.
 
-**Done when:** the installed copy passes `check`, the file list is reported, and no half-written draft remains in the live directory.
+**Done when:** `list --json` reports the skill as `tracked`, `validate` passes on the installed copy, and no half-written draft remains in the live directory.
 
 ## Quick Reference
 
@@ -292,7 +292,7 @@ If the project is a Git repository, review `git status --short` so you know exac
 
 **Install copies only Markdown**
 - **Problem:** `cp *.md` leaves `scripts/` behind; the documented command does not exist.
-- **Fix:** Use `skill_tool.py install`, which copies the entire skill tree.
+- **Fix:** Use `skill_tool.py add <draft> --copy`, which copies the entire skill tree.
 
 **Flag dumps in SKILL.md**
 - **Problem:** The body bloats and drifts from the tool.
@@ -340,7 +340,7 @@ If the project is a Git repository, review `git status --short` so you know exac
 - [distilling-to-cli.md](distilling-to-cli.md) - Read this at Shape when the method may become a CLI: extraction signals, agent-facing contract, implementation, packaging
 - [verifying-a-skill.md](verifying-a-skill.md) - Read this at Prove: baseline prompts, replay/variation/gap, retrieval tests, pressure scenarios, improvement regression
 
-**Tool:** `scripts/skill_tool.py` scaffolds, validates, and installs the whole tree. Run `python3 <chrono-weaver-dir>/scripts/skill_tool.py --help` for usage.
+**Tool:** `scripts/skill_tool.py` is a dependency-free Python subset of the Vercel `skills` CLI plus `init`: `add`, `list`, `check` (updates), `update`, `remove`, `install` (restore), `find`, `agents`, `validate`, and `init`. Use `--json` for concise machine output. Run `python3 <chrono-weaver-dir>/scripts/skill_tool.py --help`, or read [skill-format.md](skill-format.md), for examples.
 
 **Baseline format skill:** the host's built-in `skill-creator` defines the minimal `.trae/skills/<name>/SKILL.md` contract. If the host mandates invoking it, do so; this skill adds gap-finding, extraction, CLI shaping, and verification. `superpowers:writing-skills`, if installed, covers skill TDD and pressure testing in greater depth — related, not required.
 

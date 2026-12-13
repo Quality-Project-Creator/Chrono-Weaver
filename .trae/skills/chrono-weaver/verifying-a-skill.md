@@ -155,7 +155,7 @@ Treat the old version as the baseline and the edit as the replay.
 4. **Make the smallest delta** that addresses that layer. Do not restructure working sections in the same edit.
 5. **Re-run the failing case**, then one previous case that already passed. The second run catches regressions.
 6. **Test triggering** whenever the description or name changed: the old positives must still load, and the new negative triggers must not suppress valid ones.
-7. Install over the same directory with `skill_tool.py install`; it copies the full tree and reports orphans instead of deleting them.
+7. Reinstall with `skill_tool.py add <draft> --copy` (or `update <name>` after changing the recorded source); it copies the full tree and refreshes the lock hash.
 
 A snapshot is also the easiest before/after comparison when pass rates are disputed: run both versions against the same fresh scenarios.
 
