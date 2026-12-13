@@ -34,8 +34,9 @@ from pathlib import Path
 NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 SAFE_NAME_RE = re.compile(r"^[a-z0-9]+(?:[._-][a-z0-9]+)*$")
 LINK_RE = re.compile(r"\]\(([^)]+)\)")
-EXCLUDE_DIRS = {".git", "__pycache__", "__pypackages__", "node_modules"}
-EXCLUDE_FILES = {"metadata.json"}
+EXCLUDE_DIRS = {".git", ".agents", ".trae", ".claude", ".codex", ".cursor", ".gemini",
+                "__pycache__", "__pypackages__", "node_modules"}
+EXCLUDE_FILES = {"metadata.json", "skills-lock.json"}
 MAX_BODY_LINES = 500
 DESC_DISPLAY = 200
 DESC_HARD = 1024
@@ -388,7 +389,9 @@ def check_skill(path):
         errors.append(f"`name` must match {NAME_RE.pattern}: {name!r}")
     elif len(name) > 64:
         errors.append(f"`name` is {len(name)} chars; limit is 64")
-    if name and root.name != name:
+    if name and root.name != name and not (root / ".git").exists():
+        # A skill repository often keeps SKILL.md at its root while the repository
+        # itself has a different name; only installed skill dirs must match exactly.
         warnings.append(f"directory is {root.name!r}; spec expects it to match name {name!r}")
 
     desc = fields.get("description", "")
@@ -420,9 +423,10 @@ def check_skill(path):
                 where = doc.relative_to(root) if doc != skill_md else "SKILL.md"
                 errors.append(f"broken relative link in {where}: {target}")
 
-    for extra in ("README.md", "CHANGELOG.md", "INSTALLATION_GUIDE.md"):
-        if (root / extra).exists():
-            warnings.append(f"{extra} inside the skill; keep process docs outside")
+    if not (root / ".git").exists():
+        for extra in ("README.md", "CHANGELOG.md", "INSTALLATION_GUIDE.md"):
+            if (root / extra).exists():
+                warnings.append(f"{extra} inside the skill; keep process docs outside")
     return errors, warnings
 
 

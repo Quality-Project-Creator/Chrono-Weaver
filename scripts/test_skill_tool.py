@@ -89,7 +89,8 @@ try:
         if skill_tool.hash_tree(case) != expected:
             failures.append(f"hash vector {i} does not match Vercel spec")
 
-    # 1. init defaults to a plain <name>/ directory, not a vendor's live root
+    # 1. this repository root is a valid skill, and init creates a plain <name>/
+    run("validate", SELF, expect=0)
     run("init", "demo-init", expect=0)
     if not (PROJECT / "demo-init" / "SKILL.md").is_file():
         failures.append("init did not create ./demo-init/SKILL.md")
@@ -281,6 +282,25 @@ try:
         failures.append("update dropped unknown top-level lock fields")
     if updated["skills"]["alpha"].get("sourceUrl") != "https://example.invalid/original":
         failures.append("update dropped unknown entry fields")
+
+    # 16b. a Git repository whose root is the skill can be added from "." without
+    # recursively copying .agents or host metadata into itself.
+    root_repo = tmp / "root-repo"
+    root_repo.mkdir()
+    (root_repo / ".git").mkdir()
+    (root_repo / "SKILL.md").write_text(
+        "---\nname: root-skill\ndescription: Use when testing repository-root skills\n---\n\n# Root\n")
+    (root_repo / "scripts").mkdir()
+    (root_repo / "scripts" / "run.py").write_text("print('ok')\n")
+    (root_repo / ".trae").mkdir()
+    (root_repo / ".trae" / "adapter").write_text("host metadata\n")
+    run("validate", root_repo, cwd=root_repo, expect=0)  # no dirname warning at Git root
+    run("add", ".", "-a", "trae", "--copy", cwd=root_repo, expect=0)
+    installed_root = root_repo / ".agents" / "skills" / "root-skill"
+    if not (installed_root / "scripts" / "run.py").is_file():
+        failures.append("repository-root skill lost scripts/")
+    if (installed_root / ".agents").exists() or (installed_root / ".trae").exists():
+        failures.append("repository-root install recursively included manager/host state")
 
     # 17. agent catalog and input errors
     p = run("agents", "--json")

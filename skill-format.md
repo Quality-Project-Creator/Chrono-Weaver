@@ -90,9 +90,11 @@ description: Use when creating or improving a skill, or when the user says "turn
 
 `<agent-skill-root>` is `.agents/skills` for the neutral/shared target, or the selected host's project/global skill directory from `agents`.
 
+**Repository-root layout:** a skill repository may place `SKILL.md`, references, and `scripts/` directly at its root. The validator permits the Git repository directory name to differ from `name` when `.git/` is present. `add .` excludes `.git/`, host adapter directories, `.agents/`, caches, and `skills-lock.json` so a root source cannot recursively package its own install state. For a workspace that also contains unrelated projects, keep the skill in its own directory instead; the root layout is for a repository whose content is the skill.
+
 - Keep references **one level deep** from `SKILL.md`. Do not chain `A.md → B.md → C.md`; an agent that reads only the first file never reaches the third.
 - Link every supporting file from `SKILL.md` with a relative Markdown link and a **read-this-when** cue: `[cli-contract.md](cli-contract.md) - Read this when the method ships a command-line tool.`
-- Do **not** put `README.md`, `CHANGELOG.md`, `INSTALLATION_GUIDE.md`, creation logs, or test transcripts inside the skill. Git history is the changelog; those belong outside the deliverable.
+- Do **not** put a second `README.md`, `CHANGELOG.md`, `INSTALLATION_GUIDE.md`, creation logs, or test transcripts inside an installed skill directory. A skill repository may use its root `README.md` as the repository landing page; Git history is the changelog.
 - Never use `@path/to/file` links: they force-load the file and burn context before it is needed.
 
 ## Skill Types and Body Shape
