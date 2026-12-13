@@ -2,26 +2,24 @@
 
 A portable skill for turning proven workflows, fixes, and repeatable procedures into reusable skills — including CLI extraction, multi-agent installation, and verification.
 
-This repository root is the skill: [`SKILL.md`](SKILL.md), reference files, and [`scripts/`](scripts/) are directly accessible. There is intentionally **no second copy or project-level `.trae` symlink** in the workspace.
+This repository root is the skill: [`SKILL.md`](SKILL.md), reference files, and [`scripts/`](scripts/) are directly accessible. There is intentionally no second copy or host-specific adapter inside the repository.
 
-## Use globally in Trae
-
-Register this directory once at user level:
+## Install
 
 ```bash
-mkdir -p "${TRAE_USER_DATA_DIR:-$HOME/.trae}/skills"
-ln -s "$PWD" "${TRAE_USER_DATA_DIR:-$HOME/.trae}/skills/chrono-weaver"
+# Project scope: shared .agents/skills directory
+python3 scripts/skill_tool.py add . --copy
+
+# User scope
+python3 scripts/skill_tool.py add . --global --copy
+
+# A specific agent, or every compatible target
+python3 scripts/skill_tool.py add . -a <agent> --copy
+python3 scripts/skill_tool.py add . -a '*' --copy
+python3 scripts/skill_tool.py agents
 ```
 
-In this sandbox, `TRAE_USER_DATA_DIR=/data/user`, so the active link is `/data/user/skills/chrono-weaver -> /workspace`. Start a new Trae session after creating it; the skill list is loaded at session start.
-
-## Install for other agents
-
-```bash
-python3 scripts/skill_tool.py add . --copy                 # shared .agents/skills
-python3 scripts/skill_tool.py add . -a claude-code --copy   # or another host
-python3 scripts/skill_tool.py agents                        # all supported targets
-```
+For manual installation, copy or symlink this directory into the skill directory documented by your agent, then start a new session so the skill list is loaded.
 
 ## Verify
 
