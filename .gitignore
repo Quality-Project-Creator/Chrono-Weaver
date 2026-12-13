@@ -11,11 +11,9 @@
 !/verifying-a-skill.md
 !/scripts/
 !/scripts/**
-!/.trae/
-/.trae/*
-!/.trae/skills/
-/.trae/skills/*
-!/.trae/skills/chrono-weaver
+
+# Trae discovery is registered once at user level, not copied into this repo.
+/.trae/
 
 # Never publish local skill-manager state or installed copies.
 skills-lock.json
